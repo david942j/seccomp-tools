@@ -75,32 +75,40 @@ module SeccompTools
         reachable_leaves(nr).map { |l| Explain::Verdict.label(l.ret) }.uniq
       end
 
-      # Can syscall +nr+ reach +ALLOW+?
+      EXECUTING_VERDICTS = %w[ALLOW LOG].freeze
+
+      # Can syscall +nr+ execute natively (+ALLOW+ or +LOG+)?
       # @param [Integer] nr
       # @return [Boolean]
       def reachable_as_allow?(nr)
-        reachable_leaves(nr).any? { |l| Explain::Verdict.label(l.ret) == 'ALLOW' }
+        reachable_leaves(nr).any? { |l| EXECUTING_VERDICTS.include?(Explain::Verdict.label(l.ret)) }
       end
 
-      # Was syscall +nr+ singled out for denial (a rule pins +sys_number == nr+ to a non-+ALLOW+
+      # Was syscall +nr+ singled out for denial (a rule pins +sys_number == nr+ to a blocking
       # action), as opposed to merely being absent from an allowlist? Distinguishes a real
       # "blocked one equivalent but not another" gap from allowlist omissions.
       # @param [Integer] nr
       # @return [Boolean]
       def explicitly_denied?(nr)
         !reachable_as_allow?(nr) &&
-          @leaves.any? { |l| @analysis.facts(l).sys_eq == nr && Explain::Verdict.label(l.ret) != 'ALLOW' }
+          @leaves.any? do |l|
+            @analysis.facts(l).sys_eq == nr && !EXECUTING_VERDICTS.include?(Explain::Verdict.label(l.ret))
+          end
       end
 
       # The argument condition under which +nr+ reaches +action+, rendered like +explain+
       # (+"filename == 0x..."+), or +nil+ when it is unconditional or the arch is unknown.
       # @param [Integer] nr
-      # @param [String] action
+      # @param [String, nil] action
       # @return [String?]
-      def condition_for(nr, action = 'ALLOW')
+      def condition_for(nr, action = nil)
         return nil unless @renderer
 
-        ls = reachable_leaves(nr).select { |l| Explain::Verdict.label(l.ret) == action }
+        ls = reachable_leaves(nr).select do |l|
+          label = Explain::Verdict.label(l.ret)
+          action ? label == action : EXECUTING_VERDICTS.include?(label)
+        end
+        return nil if ls.empty?
         conds = @fusion.merge_or(ls.map { |l| @analysis.facts(l).residual })
                        .map { |list| @renderer.conjunction(@fusion.fold(list), name_of(nr)) }.uniq
         conds.include?('') ? nil : conds.join(' or ')

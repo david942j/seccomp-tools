@@ -118,6 +118,7 @@ module SeccompTools
         # Classic BPF aborts the whole program on division by zero.
         return set(:ret, Const::BPF::ACTION[:KILL_THREAD]) if op == :/ && src.zero?
 
+        src &= 31 if %i[<< >>].include?(op)
         set(:a, get(:a).__send__(op, src))
       end
     end

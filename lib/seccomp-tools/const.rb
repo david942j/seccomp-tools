@@ -50,6 +50,9 @@ module SeccompTools
       # For syscall +seccomp+
       SECCOMP_SET_MODE_FILTER = 1
 
+      # Flag for +seccomp(SECCOMP_SET_MODE_FILTER, ...)+ returning a listener fd
+      SECCOMP_FILTER_FLAG_NEW_LISTENER = 8
+
       # Masks for the return value sections.
 
       # mask of return action

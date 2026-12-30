@@ -68,6 +68,15 @@ module SeccompTools
       number == abi[:SYS_prctl] && args[0] == Const::BPF::PR_SET_SECCOMP && args[1] == Const::BPF::SECCOMP_MODE_FILTER
     end
 
+    # Does this +seccomp(SECCOMP_SET_MODE_FILTER, ...)+ call request a user-notification listener fd?
+    #
+    # @return [Boolean]
+    def new_listener?
+      number == abi[:SYS_seccomp] &&
+        args[0] == Const::BPF::SECCOMP_SET_MODE_FILTER &&
+        args[1].anybits?(Const::BPF::SECCOMP_FILTER_FLAG_NEW_LISTENER)
+    end
+
     # Is this a +seccomp(SECCOMP_SET_MODE_STRICT, ..)+/+prctl(PR_SET_SECCOMP, SECCOMP_MODE_STRICT)+ syscall?
     #
     # @return [Boolean]

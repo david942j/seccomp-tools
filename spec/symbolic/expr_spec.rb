@@ -34,11 +34,10 @@ describe SeccompTools::Symbolic::Expr do
       expect(described_class.imm(0xffffffff).apply(:+, described_class.imm(2)).val).to be 1
     end
 
-    it 'short-circuits shifts of 32+ bits to zero without building a huge integer' do
-      # The kernel rejects such shifts at load; 0 is what masking the shifted-out value gives.
-      expect(described_class.imm(1).apply(:<<, described_class.imm(0xffffffff)).val).to be 0
-      expect(described_class.imm(1).apply(:<<, described_class.imm(32)).val).to be 0
-      expect(described_class.imm(0xffffffff).apply(:>>, described_class.imm(32)).val).to be 0
+    it 'masks shift counts to 5 bits matching Linux BPF_X runtime semantics' do
+      expect(described_class.imm(1).apply(:<<, described_class.imm(0xffffffff)).val).to be 0x80000000
+      expect(described_class.imm(1).apply(:<<, described_class.imm(32)).val).to be 1
+      expect(described_class.imm(0xffffffff).apply(:>>, described_class.imm(32)).val).to be 0xffffffff
     end
 
     it 'treats division by zero as zero' do

@@ -160,9 +160,8 @@ module SeccompTools
       # @return [Integer]
       def self.fold(lhs, op, rhs)
         return 0 if op == :/ && rhs.zero? # a real BPF program is rejected at load for div-by-zero
-        # ... and for shifts of 32+ bits; short-circuit them to their masked result (everything
-        # shifted out) instead of building a needlessly huge integer.
-        return 0 if %i[<< >>].include?(op) && rhs >= 32
+        # Variable shifts (BPF_LSH|BPF_X / BPF_RSH|BPF_X) mask the shift count to 5 bits on Linux.
+        rhs &= 31 if %i[<< >>].include?(op)
 
         lhs.public_send(op, rhs) & 0xffffffff
       end

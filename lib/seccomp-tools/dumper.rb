@@ -90,7 +90,8 @@ module SeccompTools
               # syscall finished
               sys = syscalls[child]
               syscalls[child] = nil
-              if sys.set_seccomp? && syscall(child).ret.zero? # consider successful call only
+              ret = syscall(child).ret
+              if sys.set_seccomp? && (ret.zero? || (sys.new_listener? && ret.between?(0, 0x7fffffff)))
                 bpf = sys.dump_bpf
                 collect << (block.nil? ? bpf : yield(bpf, sys.arch))
                 limit -= 1
